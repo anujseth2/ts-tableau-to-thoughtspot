@@ -1,9 +1,8 @@
 # Tableau → ThoughtSpot: the deterministic dashboard method (and the gap)
 
-Reverse-engineered from the FedEx Ground VEDR KI Dashboard migration (session
-`local_54c74f74`, board `f6d7f50b` — 22 tiles, model `fedex_vedr_sample_model`), whose
+Reverse-engineered from the fleet-safety reference dashboard migration (22 tiles, model `reference_sample_model`), whose
 harness lives (un-versioned) at `~/projects/tableau-published-ds-repro/`
-(`build_fedex_model.py`, `build_fedex_liveboard_v4.py`, `enrich_driver_events.py`,
+(`build_reference_model.py`, `build_reference_liveboard_v4.py`, `enrich_driver_events.py`,
 `verify_lb.py`, `resolve_published.py`).
 
 ## The root-cause finding (why quality swings between sessions)
@@ -12,7 +11,7 @@ harness lives (un-versioned) at `~/projects/tableau-published-ds-repro/`
 (`sisense2ts`) converters are fully Python-driven — they emit the liveboard AND a per-run
 coverage report deterministically. The Tableau converter codifies parse → formula translation
 → **model** TML, but the **dashboard/liveboard reconstruction is agent-driven** — done by
-hand-written, per-workbook scripts (`build_fedex_liveboard_v4.py`) each time.
+hand-written, per-workbook scripts (`build_reference_liveboard_v4.py`) each time.
 
 That is the whole story behind the "magnanimous dip": a good result depends on the agent
 re-deriving the tile set, KPI-per-measure rules, sections, and data-formula alignment from
@@ -25,9 +24,9 @@ from 22 faithful tiles to 3 generic ones. **Determinism has to move into the ski
 `resolve_published.py` / `download_datasource.py` / `probe_customsql.py` — get the real
 physical columns behind the sqlproxy / Custom SQL Queries. This is the input the model needs.
 
-### 2. Build a reconciled multi-table model (`build_fedex_model.py`)
-- **Two SQL views** for the two Custom SQL Queries: `fedex_driver_events_sv` (driver-grain
-  events) + `fedex_ki_breakdown_sv` (KI breakdown per fleet), joined on `fleet_account_id`.
+### 2. Build a reconciled multi-table model (`build_reference_model.py`)
+- **Two SQL views** for the two Custom SQL Queries: `driver_events_sv` (driver-grain
+  events) + `ki_breakdown_sv` (KI breakdown per fleet), joined on `fleet_account_id`.
   This is how the multi-query custom SQL is reconciled (skill Step 5b).
 - Base columns (with aggregation): Fleet Account Name, Driver Name, Behavior, Total Days
   Active (SUM), Normalised Days (AVG), Total Events (SUM), per-KI value cols (AVERAGE).
@@ -44,7 +43,7 @@ match what the formulas reference** (e.g. `behavior = 'seat_belt_violation'`, no
 `'seat_belt'`), or every KI/event tile reads zero. This data↔formula alignment is a required,
 non-obvious step. (`ts load databricks/snowflake` provisions; enrichment aligns categories.)
 
-### 4. Emit the liveboard faithfully (`build_fedex_liveboard_v4.py`)
+### 4. Emit the liveboard faithfully (`build_reference_liveboard_v4.py`)
 The 22 tiles, grouped into sections:
 - **Scorecard KPIs:** Final Grade, Normalised Days, Total Days Active — **one KPI per
   measure** (a multi-measure KPI collapses to a single number).
@@ -73,11 +72,11 @@ Move steps 2 and 4 into the skill so they are deterministic, driven by `ts table
    `ts tableau parse` now emits `dashboards` (`ts_cli/tableau/dashboards.py`: zones → visuals
    with mark + shelf/role/measure-tagged fields, calc-id→caption resolution, date buckets,
    grid tiles), and `ts tableau build-liveboard --input <parse.json> --model-name <m>` consumes
-   it — **parse→build-liveboard now runs with no hand-assembled spec** (FedEx: 18 auto-tiles,
+   it — **parse→build-liveboard now runs with no hand-assembled spec** (reference workbook: 18 auto-tiles,
    lint-clean). This was the highest-leverage fix; the liveboard step is no longer agent-driven.
 2. **Model KI-formula generation** — the grade/value/event formula patterns above are
    mechanical from the TWB calcs; generate them in `ts tableau build-model` rather than a
-   bespoke `build_fedex_model.py`.
+   bespoke `build_reference_model.py`.
 3. **Liveboard assembly** — KPI-per-measure, sectioning, the middle-chart rule, and theming
    belong in `ts tableau build-liveboard` (the emission engine exists; the spec assembly is
    the missing half).
@@ -85,4 +84,4 @@ Move steps 2 and 4 into the skill so they are deterministic, driven by `ts table
    and optionally the PDF verify, so quality is measured, not assumed.
 
 Until 1–3 land, the Tableau liveboard is agent-driven and quality will vary session to session.
-The `build_fedex_*` harness is the reference implementation to port from.
+The `build_reference_*` harness is the reference implementation to port from.

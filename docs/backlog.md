@@ -2644,7 +2644,7 @@ the SQL Views as unconnected `model_tables[]` with no `joins`. Needs join extrac
 CTE-grain heuristic otherwise). This is the multi-query analogue of the single-view case shipped
 in #188 and overlaps the deferred "logical-relationship → join cardinality" gap.
 
-**Target:** next multi-query build-model work; needed for FedEx VEDR (2 joined Custom SQL sources).
+**Target:** next multi-query build-model work; needed for the fleet-safety reference workbook (2 joined Custom SQL sources).
 
 ---
 
